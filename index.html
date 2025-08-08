@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XML Documentation to Markdown Converter</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .editor-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            height: calc(100vh - 140px);
+        }
+
+        .editor-panel {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            background: linear-gradient(135deg, #5e72e4 0%, #825ee4 100%);
+            color: white;
+            padding: 15px 20px;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .panel-content {
+            flex: 1;
+            padding: 20px;
+            overflow: auto;
+        }
+
+        textarea {
+            width: 100%;
+            height: 100%;
+            border: none;
+            outline: none;
+            font-family: 'Fira Code', 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            resize: none;
+        }
+
+        #input {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        #output {
+            background: #f1f3f5;
+            padding: 15px;
+            border-radius: 8px;
+            white-space: pre-wrap;
+            font-family: 'Fira Code', 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            overflow: auto;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            background: rgba(255,255,255,0.3);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .status {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            background: #51cf66;
+            color: white;
+            border-radius: 6px;
+            font-weight: 500;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(81,207,102,0.3);
+        }
+
+        .status.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        @media (max-width: 768px) {
+            .editor-container {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+            
+            .editor-panel {
+                height: 400px;
+            }
+            
+            h1 {
+                font-size: 1.8rem;
+            }
+        }
+
+        /* Syntax highlighting for markdown output */
+        .markdown-code {
+            color: #e74c3c;
+        }
+
+        .markdown-heading {
+            color: #3498db;
+            font-weight: bold;
+        }
+
+        .markdown-bold {
+            color: #2c3e50;
+            font-weight: bold;
+        }
+
+        .markdown-list {
+            color: #27ae60;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📝 XML Documentation → Markdown Converter</h1>
+        
+        <div class="editor-container">
+            <div class="editor-panel">
+                <div class="panel-header">
+                    <span>XML Input</span>
+                    <div class="button-group">
+                        <button onclick="loadExample()">Load Example</button>
+                        <button onclick="clearInput()">Clear</button>
+                    </div>
+                </div>
+                <div class="panel-content">
+                    <textarea id="input" placeholder="Paste your XML documentation here...">/// &lt;summary&gt;
+/// Your method summary here
+/// &lt;/summary&gt;
+/// &lt;param name="paramName"&gt;Parameter description&lt;/param&gt;
+/// &lt;returns&gt;Return value description&lt;/returns&gt;</textarea>
+                </div>
+            </div>
+            
+            <div class="editor-panel">
+                <div class="panel-header">
+                    <span>Markdown Output</span>
+                    <div class="button-group">
+                        <button onclick="convertToMarkdown()">Convert</button>
+                        <button onclick="copyToClipboard()">Copy</button>
+                        <button onclick="downloadMarkdown()">Download</button>
+                    </div>
+                </div>
+                <div class="panel-content">
+                    <div id="output">Markdown will appear here...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="status" id="status"></div>
+
+    <script>
+        function convertToMarkdown() {
+            const input = document.getElementById('input').value;
+            
+            // Remove /// comment prefixes and trim
+            let cleanedXml = input.split('\n')
+                .map(line => line.replace(/^\s*\/\/\/\s?/, ''))
+                .join('\n');
+            
+            let markdown = '';
+            
+            // Parse summary
+            const summaryMatch = cleanedXml.match(/<summary>([\s\S]*?)<\/summary>/);
+            if (summaryMatch) {
+                markdown += '## Summary\n\n';
+                markdown += cleanText(summaryMatch[1]) + '\n\n';
+            }
+            
+            // Parse parameters
+            const paramMatches = [...cleanedXml.matchAll(/<param name="([^"]+)">([\s\S]*?)<\/param>/g)];
+            if (paramMatches.length > 0) {
+                markdown += '## Parameters\n\n';
+                paramMatches.forEach(match => {
+                    markdown += `- **${match[1]}**: ${cleanText(match[2])}\n`;
+                });
+                markdown += '\n';
+            }
+            
+            // Parse returns
+            const returnsMatch = cleanedXml.match(/<returns>([\s\S]*?)<\/returns>/);
+            if (returnsMatch) {
+                markdown += '## Returns\n\n';
+                markdown += cleanText(returnsMatch[1]) + '\n\n';
+            }
+            
+            // Parse remarks (complex content)
+            const remarksMatch = cleanedXml.match(/<remarks>([\s\S]*?)<\/remarks>/);
+            if (remarksMatch) {
+                markdown += '## Remarks\n\n';
+                markdown += parseRemarks(remarksMatch[1]) + '\n';
+            }
+            
+            // Parse exceptions
+            const exceptionMatches = [...cleanedXml.matchAll(/<exception cref="([^"]+)">([\s\S]*?)<\/exception>/g)];
+            if (exceptionMatches.length > 0) {
+                markdown += '## Exceptions\n\n';
+                exceptionMatches.forEach(match => {
+                    markdown += `- **${match[1]}**: ${cleanText(match[2])}\n`;
+                });
+                markdown += '\n';
+            }
+            
+            // Parse example
+            const exampleMatch = cleanedXml.match(/<example>([\s\S]*?)<\/example>/);
+            if (exampleMatch) {
+                markdown += '## Example\n\n';
+                const codeMatch = exampleMatch[1].match(/<code>([\s\S]*?)<\/code>/);
+                if (codeMatch) {
+                    markdown += '```csharp\n' + cleanText(codeMatch[1]) + '\n```\n\n';
+                } else {
+                    markdown += cleanText(exampleMatch[1]) + '\n\n';
+                }
+            }
+            
+            // Parse seealso
+            const seeAlsoMatches = [...cleanedXml.matchAll(/<seealso cref="([^"]+)"\s*\/>/g)];
+            if (seeAlsoMatches.length > 0) {
+                markdown += '## See Also\n\n';
+                seeAlsoMatches.forEach(match => {
+                    markdown += `- \`${match[1]}\`\n`;
+                });
+                markdown += '\n';
+            }
+            
+            document.getElementById('output').textContent = markdown;
+            showStatus('Converted successfully!');
+        }
+        
+        function parseRemarks(remarksContent) {
+            let content = remarksContent;
+            let markdown = '';
+            
+            // First, handle <see cref> tags throughout the content
+            content = content.replace(/<see cref="([^"]+)"\s*\/>/g, '`$1`');
+            
+            // Split by <b> tags to handle headers
+            const sections = content.split(/<b>([^<]+)<\/b>/);
+            
+            for (let i = 0; i < sections.length; i++) {
+                if (i % 2 === 1) {
+                    // This is a bold/header section
+                    const headerText = sections[i].trim();
+                    if (headerText.endsWith(':')) {
+                        // Ensure proper spacing before and after headers
+                        // Add extra newline before header if there's content before it
+                        if (markdown && !markdown.endsWith('\n\n')) {
+                            markdown += '\n\n';
+                        }
+                        markdown += `### ${headerText}\n\n`;
+                    } else {
+                        markdown += `**${headerText}**`;
+                    }
+                } else {
+                    // Regular content
+                    let text = sections[i];
+                    
+                    // Handle lists (lines starting with -)
+                    const lines = text.split('\n');
+                    let inList = false;
+                    
+                    lines.forEach((line, lineIndex) => {
+                        const trimmedLine = line.trim();
+                        if (trimmedLine.startsWith('-')) {
+                            if (!inList) {
+                                inList = true;
+                                // Add spacing before list if needed
+                                if (markdown && !markdown.endsWith('\n\n')) {
+                                    markdown += '\n';
+                                }
+                            }
+                            markdown += trimmedLine + '\n';
+                        } else if (trimmedLine) {
+                            if (inList) {
+                                // End list with extra spacing
+                                markdown += '\n';
+                                inList = false;
+                            }
+                            markdown += trimmedLine + '\n';
+                        }
+                    });
+                    
+                    // Ensure list ends with proper spacing
+                    if (inList && i < sections.length - 2) {
+                        markdown += '\n';
+                    }
+                }
+            }
+            
+            return markdown;
+        }
+        
+        function cleanText(text) {
+            return text
+                .trim()
+                .replace(/\n\s+/g, '\n')
+                .replace(/\s+/g, ' ')
+                .replace(/<see cref="([^"]+)"\s*\/>/g, '`$1`')  // Handle <see cref="..." />
+                .replace(/<b>/g, '**')
+                .replace(/<\/b>/g, '**')
+                .replace(/<i>/g, '*')
+                .replace(/<\/i>/g, '*')
+                .replace(/<c>/g, '`')
+                .replace(/<\/c>/g, '`')
+                .replace(/<code>/g, '```\n')
+                .replace(/<\/code>/g, '\n```')
+                .replace(/<para>/g, '\n\n')
+                .replace(/<\/para>/g, '')
+                .replace(/<br\s*\/?>/g, '\n');
+        }
+        
+        function copyToClipboard() {
+            const output = document.getElementById('output').textContent;
+            navigator.clipboard.writeText(output).then(() => {
+                showStatus('Copied to clipboard!');
+            });
+        }
+        
+        function downloadMarkdown() {
+            const output = document.getElementById('output').textContent;
+            const blob = new Blob([output], { type: 'text/markdown' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'documentation.md';
+            a.click();
+            URL.revokeObjectURL(url);
+            showStatus('Downloaded!');
+        }
+        
+        function clearInput() {
+            document.getElementById('input').value = '';
+            document.getElementById('output').textContent = 'Markdown will appear here...';
+            showStatus('Cleared!');
+        }
+        
+        function loadExample() {
+            const example = `/// <summary>
+/// Retrieves a paginated list of order items for Metalprogetti integration.
+/// </summary>
+/// <param name="dic">JSON object containing request parameters</param>
+/// <param name="response">HTTP response object</param>
+/// <param name="versionMajor">API major version number</param>
+/// <param name="versionMinor">API minor version number</param>
+/// <remarks>
+/// This endpoint returns order items that are pending pickup and marked for Metalprogetti processing.
+/// The response format varies based on the station's MPBaggerLabelType (Standard vs Delivery).
+/// 
+/// <b>Request Parameters:</b>
+/// - token (Guid, required): Authentication token
+/// - station (Guid, required): Station identifier
+/// - store (Guid, optional): Store identifier
+/// - numdays (int, optional, default: 30): Number of days to look back
+/// - first (int, optional, default: 1): Starting record number
+/// - last (int, optional, default: 200): Ending record number
+/// 
+/// <b>Response Format:</b>
+/// Returns a JSON array of order item objects.
+/// </remarks>`;
+            
+            document.getElementById('input').value = example;
+            showStatus('Example loaded!');
+        }
+        
+        function showStatus(message) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.classList.add('show');
+            setTimeout(() => {
+                status.classList.remove('show');
+            }, 2000);
+        }
+        
+        // Auto-convert on input change
+        document.getElementById('input').addEventListener('input', debounce(convertToMarkdown, 500));
+        
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+        
+        // Convert on load if there's content
+        window.addEventListener('load', () => {
+            if (document.getElementById('input').value.trim()) {
+                convertToMarkdown();
+            }
+        });
+    </script>
+</body>
+</html>
